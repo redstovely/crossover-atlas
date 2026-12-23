@@ -32,7 +32,7 @@ repository-code: "https://github.com/redstovely/crossover-atlas"
 url: "https://redstovely.github.io/crossover-atlas/"
 preferred-citation:
   type: article
-  title: "Exact Crossover Counts and Critical Inclinations of Repeat Ground Tracks"
+  title: "Exact Crossover Counts for Circular Repeat Ground Tracks"
   authors:
     - family-names: "Vázquez"
       given-names: "Rafael"

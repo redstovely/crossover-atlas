@@ -11,8 +11,7 @@ A track that repeats after `k` revolutions and `m` nodal days has `N = k·L` cro
 exactly for every coprime `(k, m)` and every inclination, and computes every crossover. It is the companion code,
 data and interactive tool of
 
-> R. Vázquez, E. Tesón and A. Montero Miñán, *Exact Crossover Counts and Critical Inclinations of Repeat Ground
-> Tracks* (manuscript).
+> R. Vázquez, E. Tesón and A. Montero Miñán, *Exact Crossover Counts for Circular Repeat Ground Tracks* (manuscript).
 
 **Live tool:** <https://redstovely.github.io/crossover-atlas/>
 
