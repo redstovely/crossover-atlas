@@ -12,15 +12,15 @@ authors:
     given-names: "Eva"
   - family-names: "Montero Miñán"
     given-names: "Alejandro"
-version: 1.0.0
+version: 2.0.0
 doi: "10.5281/zenodo.24169522"
-date-released: "2026-11-12"
+date-released: "2026-12-23"
 license: MIT
 abstract: >-
   Interactive tool and verification suite for the crossovers
   (self-intersections) of circular repeat ground tracks: exact crossover
   counts as a function of the inclination, critical inclinations, an
-  eigenvalue method and an interval method that return every crossover,
+  eigenvalue method and a bracketing method that return every crossover,
   and a catalogue of 329 repeat sun-synchronous orbits.
 keywords:
   - repeat ground track

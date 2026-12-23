@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "crossover-atlas"
+version = "2.0.0"
+description = "Exact crossover counts, critical inclinations and crossover locations of circular repeat ground tracks"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Rafael Vázquez"}, {name = "Eva Tesón"}, {name = "Alejandro Montero Miñán"}]
+dependencies = ["numpy>=1.26", "scipy>=1.11"]
+
+[project.optional-dependencies]
+paper = ["matplotlib>=3.8"]
+test = ["pytest>=8", "sympy>=1.12"]
+
+[project.urls]
+Tool = "https://redstovely.github.io/crossover-atlas/"
+Repository = "https://github.com/redstovely/crossover-atlas"
+Archive = "https://doi.org/10.5281/zenodo.24169522"
+
+[tool.setuptools]
+package-dir = {"" = "code"}
+py-modules = ["crossovers", "sso"]

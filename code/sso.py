@@ -5,9 +5,12 @@ For each coprime (k,m) with m <= M_MAX solve simultaneously
     Omega_dot = Omega_dot_sun                              (sun-synchronism)
 for (a, i); keep altitudes in [H_MIN, H_MAX].  Writes ../data/sso_catalogue.csv
 """
-from math import gcd, pi, sqrt, acos, degrees, ceil, floor
+from math import gcd, pi, sqrt, acos, cos, degrees, radians, ceil, floor
 import csv
+from pathlib import Path
 from scipy.optimize import brentq
+
+DATA = Path(__file__).resolve().parent.parent / 'data'
 
 MU = 398600.4418        # km^3/s^2
 RE = 6378.137           # km
@@ -41,6 +44,18 @@ def solve(k, m):
     return a, degrees(acos(cos_i_ss(a)))
 
 
+def repeat_orbit(k, m, inc_deg):
+    """Circular k:m repeat orbit at a given inclination (mean secular J2 model):
+    altitude over the equatorial radius (km) and length of a nodal day (h)."""
+    c = cos(radians(inc_deg))
+
+    def node_rate(a):                                    # of the Earth relative to the node, rad/s
+        return W_E + 1.5 * J2 * sqrt(MU / a**3) * (RE / a)**2 * c
+
+    a = brentq(lambda a: xi(a, c) - k / m * node_rate(a), 0.6 * RE, 4e6, xtol=1e-9)
+    return a - RE, 2 * pi / node_rate(a) / 3600
+
+
 def catalogue():
     qmax, qmin = revs_per_nodal_day(RE + H_MIN), revs_per_nodal_day(RE + H_MAX)
     rows = []
@@ -61,7 +76,7 @@ if __name__ == '__main__':
     rows, qmin, qmax = catalogue()
     print(f'revs/day range for {H_MAX:.0f}..{H_MIN:.0f} km: {qmin:.4f} .. {qmax:.4f}')
     print('number of repeat SSOs:', len(rows))
-    with open('../data/sso_catalogue.csv', 'w', newline='') as f:
+    with open(DATA / 'sso_catalogue.csv', 'w', newline='') as f:
         w = csv.writer(f)
         w.writerow(['k', 'm', 'a_km', 'altitude_km', 'inclination_deg', 'L', 'N_tot'])
         for r in rows:

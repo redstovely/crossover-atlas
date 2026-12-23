@@ -13,7 +13,7 @@ import json
 import subprocess
 import sys
 import tempfile
-from math import acos, cos, degrees, gcd, radians
+from math import acos, cos, degrees, gcd, pi, radians
 from pathlib import Path
 
 import numpy as np
@@ -27,7 +27,8 @@ const cases = JSON.parse(require('fs').readFileSync(process.argv[2]));
 process.stdout.write(JSON.stringify(cases.map(([k, m, inc]) => {
   const r = allCrossovers(k, m, inc);
   return {L: countLaw(k, m, inc), pts: r.pts.map(p => [p.phi, p.lam]),
-          crit: criticalInclinations(k, m).map(c => c.ideg)};
+          crit: criticalInclinations(k, m).map(c => c.ideg),
+          site: siteInclinations(k, m, 37.4).map(q => [q.ideg, q.frac, q.cross])};
 })));
 """
 
@@ -72,6 +73,10 @@ def main(html):
         if ok and tag == 'generic' and k != m:
             crit = sorted(degrees(acos(cs)) for cs, _, _ in cx.critical_values(k, m))
             ok = len(crit) == len(r['crit']) and all(abs(x - y) < 1e-9 for x, y in zip(crit, sorted(r['crit'])))
+            if k > m:                        # the inclinations that place a crossover over a site
+                S = [(i, min(w, pi - w) / pi, float(cx.crossing_angle_deg(k, m, i, 37.4)))
+                     for i, w in cx.site_inclinations(k, m, 37.4)]
+                ok = ok and len(S) == len(r['site']) and (not S or np.abs(np.array(S) - np.array(r['site'])).max() < 1e-6)
         if not ok:
             bad.append((k, m, inc, tag, r['L'], len(r['pts']), len(lat)))
     print('tool vs crossovers.py:', ', '.join(f'{n} {t}' for t, n in total.items()), '->',
