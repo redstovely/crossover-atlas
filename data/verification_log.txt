@@ -5,7 +5,7 @@ PASS T1 L_theory == L_grid == #roots 23622 cases (254 pairs x 93 inclinations), 
 == T2: critical points of gamma (zeros of G), all coprime pairs
 PASS T2a #zeros of G in (0,pi/2) = min(k,m)-1 and V as predicted 2202 pairs, k,m<=60
 PASS T2b critical values in (0,min(q,1/q)) U (max(q,1/q),inf) 
-PASS T2c value<1 => local max, value>1 => local min 
+PASS T2c second derivative 2 k m (gamma^2 - 1) at every stationary point 
   minimum gap between fold/pitchfork inclinations of one pair [deg]: (0.07996391744293874, (59, 60))
   minimum gap between the last fold and the polar transition (k even) [deg]: (0.03995406988457262, (60, 59))
 
@@ -116,13 +116,39 @@ PASS T15b crossover set invariant under the 2k symmetries of the track 676 cases
 PASS T15c one crossover per zero of E in (0,pi/2] in every fundamental sector 2704 sectors
 PASS T15d crossovers lie on 2k meridians pi/k apart; King (1975) Eq. (7) holds 37122 crossovers, max error 1.5e-12 (units of pi/2k)
 
-== T8: missions and timings
-   {'name': 'TOPEX/Jason', 'k': 127, 'm': 10, 'inc': 66.0, 'L': 116, 'N': 14732, 'nfold': 5, 'first_crit_deg': 87.07100529435654, 't_crit': 0.00021804217249155045, 't_roots': 0.0007378756999969482, 't_interval': 0.0009559178724884987, 't_all': 0.0013551665470004082, 't_eig': 0.004743541590869427, 'latmin': 1.9727400943296765, 'latmax': 65.99304653261727}
-   {'name': 'Sentinel-3', 'k': 385, 'm': 27, 'inc': 98.65, 'L': 411, 'N': 158235, 'nfold': 13, 'first_crit_deg': 85.97855343977598, 't_crit': 0.000670124776661396, 't_roots': 0.002682083286345005, 't_interval': 0.003352208063006401, 't_all': 0.008738666772842407, 't_eig': 0.05394999962300062, 'latmin': 0.0, 'latmax': 81.34972225701124}
-   {'name': 'ICESat-2', 'k': 1387, 'm': 91, 'inc': 92.0, 'L': 1477, 'N': 2048599, 'nfold': 45, 'first_crit_deg': 86.23816596116428, 't_crit': 0.0024515828117728233, 't_roots': 0.00965329073369503, 't_interval': 0.012104873545467854, 't_all': 0.10136150009930134, 't_eig': 0.7920461250469089, 'latmin': 0.0, 'latmax': 87.9999948972025}
-   {'name': '7:3', 'k': 7, 'm': 3, 'inc': 70.0, 'L': 5, 'N': 35, 'nfold': 1, 'first_crit_deg': 64.6230664748477, 't_crit': 2.6625581085681915e-05, 't_roots': 5.3792260587215424e-05, 't_interval': 8.041784167289734e-05, 't_all': 7.362477481365204e-05, 't_eig': 2.9374845325946808e-05, 'latmin': 0.0, 'latmax': 67.07469489696726}
-   {'name': '24:7', 'k': 24, 'm': 7, 'inc': 55.0, 'L': 16, 'N': 384, 'nfold': 3, 'first_crit_deg': 80.44534921768866, 't_crit': 8.9290551841259e-05, 't_roots': 0.00017249956727027893, 't_interval': 0.00026179011911153793, 't_all': 0.0002059154212474823, 't_eig': 9.400025010108948e-05, 'latmin': 10.61426026383123, 'latmax': 54.66454964117141}
-   {'name': 'Sentinel-2', 'k': 143, 'm': 10, 'inc': 98.57, 'L': 152, 'N': 21736, 'nfold': 5, 'first_crit_deg': 87.39922427852143, 't_crit': 0.00024245958775281906, 't_roots': 0.0009628748521208763, 't_interval': 0.0012053344398736954, 't_all': 0.0018376251682639122, 't_eig': 0.007132666185498238, 'latmin': 2.8408173875174607, 'latmax': 81.42800400770675}
-   {'name': 'Landsat-8/9', 'k': 233, 'm': 16, 'inc': 98.2, 'L': 248, 'N': 57784, 'nfold': 8, 'first_crit_deg': 87.09785762592996, 't_crit': 0.00039108283817768097, 't_roots': 0.0015855003148317337, 't_interval': 0.0019765831530094147, 't_all': 0.00373112503439188, 't_eig': 0.015642584301531315, 'latmin': 1.8089574035526323, 'latmax': 81.79927890848704}
+== T16: explicit form of the law, distinct folds, universal limit
+PASS T16a explicit count == counting law 101996 cases, 0 mismatches
+PASS T16b |L - k rho(m/k, i)| <= 3 max 3.0000
+PASS T16c tan^2(m w_j) = (1 - q c_j)/[c_j (q - c_j)] at every fold 21014 folds, max error 4.3e-14 rad
 
-TOTAL: 0 failed checks; elapsed 23 s
+== T17: inclinations that place a crossover at a given latitude
+PASS T17 k-1 inclinations, each verified with the independent solver 9702 solutions, max latitude error 2.4e-10 deg
+
+== T18: counts published by other authors
+PASS T18a ICESat-2 crossovers between 70 S and 75 N, Neuenschwander et al. (2025): 239,951 239951
+PASS T18b counts printed by de Dilectis and Mortari (2013) 
+
+== T19: small eccentricities, fixed perigee (brute force, exact Keplerian motion)
+PASS T19a brute force with exact Keplerian motion == integer values of f_e 72 cases, e <= 0.03
+  1387:91: 45 folds from 86.75 to 90.000 deg, 0.074 deg apart on average; 2 m e/pi at e = 0.001: 0.058
+  19:3 at 81 deg: f_max - 8 = 5.7e-04
+PASS T19b 19:3 at 81 deg, 0.085 deg past the pitchfork: e = 0.001 can remove two latitudes [15, 17]
+PASS T19c with a fixed perigee the track keeps its k-fold rotational symmetry 
+
+== T8: missions and timings
+PASS T8 TOPEX/Jason: count, and both root finders agree to 1e-11 rad max |dw| = 3.2e-14
+   {'name': 'TOPEX/Jason', 'k': 127, 'm': 10, 'inc': 66.0, 'L': 116, 'N': 14732, 'nfold': 5, 'first_crit_deg': 87.07100529435654, 't_crit': 0.00022749975323677063, 't_roots': 0.0007685408927500248, 't_interval': 0.0009960406459867954, 't_all': 0.0013604997657239437, 't_eig': 0.005081625189632177, 'latmin': 1.9727400943296765, 'latmax': 65.99304653261727}
+PASS T8 Sentinel-3: count, and both root finders agree to 1e-11 rad max |dw| = 3.2e-13
+   {'name': 'Sentinel-3', 'k': 385, 'm': 27, 'inc': 98.65, 'L': 411, 'N': 158235, 'nfold': 13, 'first_crit_deg': 85.97855343977598, 't_crit': 0.0006930418312549591, 't_roots': 0.0027312920428812504, 't_interval': 0.0034243338741362095, 't_all': 0.008731124922633171, 't_eig': 0.05379904108121991, 'latmin': 0.0, 'latmax': 81.34972225701124}
+PASS T8 ICESat-2: count, and both root finders agree to 1e-11 rad max |dw| = 9.9e-13
+   {'name': 'ICESat-2', 'k': 1387, 'm': 91, 'inc': 92.0, 'L': 1477, 'N': 2048599, 'nfold': 45, 'first_crit_deg': 86.23816596116428, 't_crit': 0.002448583021759987, 't_roots': 0.010160209145396948, 't_interval': 0.012608792167156935, 't_all': 0.10237737512215972, 't_eig': 0.8230417496524751, 'latmin': 0.0, 'latmax': 87.9999948972025}
+PASS T8 7:3: count, and both root finders agree to 1e-11 rad max |dw| = 1.8e-15
+   {'name': '7:3', 'k': 7, 'm': 3, 'inc': 70.0, 'L': 5, 'N': 35, 'nfold': 1, 'first_crit_deg': 64.6230664748477, 't_crit': 2.7542002499103546e-05, 't_roots': 5.512498319149017e-05, 't_interval': 8.266698569059372e-05, 't_all': 7.837498560547829e-05, 't_eig': 6.195809692144394e-05, 'latmin': 0.0, 'latmax': 67.07469489696726}
+PASS T8 24:7: count, and both root finders agree to 1e-11 rad max |dw| = 2.2e-15
+   {'name': '24:7', 'k': 24, 'm': 7, 'inc': 55.0, 'L': 16, 'N': 384, 'nfold': 3, 'first_crit_deg': 80.44534921768866, 't_crit': 9.233271703124046e-05, 't_roots': 0.0001775827258825302, 't_interval': 0.0002699154429137707, 't_all': 0.00021299999207258224, 't_eig': 0.00019520893692970276, 'latmin': 10.61426026383123, 'latmax': 54.66454964117141}
+PASS T8 Sentinel-2: count, and both root finders agree to 1e-11 rad max |dw| = 3.1e-13
+   {'name': 'Sentinel-2', 'k': 143, 'm': 10, 'inc': 98.57, 'L': 152, 'N': 21736, 'nfold': 5, 'first_crit_deg': 87.39922427852143, 't_crit': 0.0002482496201992035, 't_roots': 0.0009695412591099739, 't_interval': 0.0012177908793091774, 't_all': 0.0017900001257658005, 't_eig': 0.007250832859426737, 'latmin': 2.8408173875174607, 'latmax': 81.42800400770675}
+PASS T8 Landsat-8/9: count, and both root finders agree to 1e-11 rad max |dw| = 1.3e-13
+   {'name': 'Landsat-8/9', 'k': 233, 'm': 16, 'inc': 98.2, 'L': 248, 'N': 57784, 'nfold': 8, 'first_crit_deg': 87.09785762592996, 't_crit': 0.00040729204192757607, 't_roots': 0.0016429591923952103, 't_interval': 0.0020502512343227863, 't_all': 0.003737250342965126, 't_eig': 0.01617399975657463, 'latmin': 1.8089574035526323, 'latmax': 81.79927890848704}
+
+TOTAL: 0 failed checks; elapsed 32 s

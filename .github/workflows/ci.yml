@@ -3,27 +3,43 @@ name: verify
 on:
   push:
   pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 1 * *"        # monthly, so that the badge stays true
 
 jobs:
   verify:
+    name: verification (${{ matrix.deps }} dependencies, Python ${{ matrix.python }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {python: "3.12", deps: pinned}
+          - {python: "3.14", deps: latest}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
-      - uses: actions/setup-node@v4
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - name: Install pinned dependencies
-        run: pip install -r requirements.txt
+      - name: Install (pinned versions)
+        if: matrix.deps == 'pinned'
+        run: |
+          pip install -r requirements.txt
+          pip install --no-deps .
+      - name: Install (latest versions)
+        if: matrix.deps == 'latest'
+        run: pip install ".[paper,test]"
       - name: Fast tests
         run: pytest -q tests
       - name: Verification suite
-        working-directory: code
-        run: |
-          python verify.py | tee verify.out
-          grep -q "TOTAL: 0 failed checks" verify.out
+        run: python code/verify.py          # exits with an error if any check fails
+      - name: Catalogue of sun-synchronous orbits is reproduced exactly
+        run: python code/sso.py && git diff --exit-code data/sso_catalogue.csv
       - name: Interactive tool against the Python implementation
-        working-directory: code
-        run: python check_tool.py
+        run: python code/check_tool.py
+      - name: Figures and tables of the paper
+        run: python code/figures.py

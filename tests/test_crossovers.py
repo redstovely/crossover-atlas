@@ -4,6 +4,7 @@ import sys
 from math import acos, cos, degrees, pi, radians
 
 import numpy as np
+import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'code'))
 import crossovers as cx  # noqa: E402
@@ -63,3 +64,73 @@ def test_crossover_meridians():
         r = lon * 2 * k / 180.0
         assert np.abs(r - np.round(r)).max() < 1e-9
         assert np.all(np.mod(np.round(r), 2) == (k - m) % 2)
+
+
+def test_explicit_count_equals_counting_law():
+    for k, m in [(7, 3), (8, 3), (3, 8), (13, 5), (9, 8), (8, 9), (2, 1), (1, 2), (127, 10)]:
+        for inc in np.arange(0.7, 180, 1.3):
+            c = cos(radians(inc))
+            assert cx.L_explicit(k, m, c) == cx.L_theory(k, m, c), (k, m, inc)
+
+
+def test_count_never_decreases():
+    for k, m in [(13, 5), (8, 3), (3, 8), (9, 7), (7, 9)]:
+        L = [cx.L_theory(k, m, cos(radians(x))) for x in np.arange(0.5, 180, 0.25)]
+        assert all(b >= a for a, b in zip(L[:-1], L[1:]))
+        assert L[0] == abs(k - m) - 1 and L[-1] == k + m - 1
+
+
+def test_site_inclinations():
+    # k-1 inclinations place a crossover at a given latitude, for k > m
+    for k, m, lat in [(15, 1, 37.4), (8, 3, 20.0), (9, 7, 60.0), (2, 1, 10.0)]:
+        sol = cx.site_inclinations(k, m, lat)
+        assert len(sol) == k - 1
+        for inc, w in sol:
+            assert lat < inc < 180 - lat and 0 < w < pi
+            assert abs(cx.E(w, k, m, cos(radians(inc)))) < 1e-9
+            assert np.abs(np.abs(cx.crossovers(k, m, inc)[0]) - lat).min() < 1e-6
+
+
+def test_icesat2_published_count():
+    # Neuenschwander et al., Remote Sensing 17 (2025) 1159: 239,951 crossovers
+    # per 91-day cycle between 70 S and 75 N
+    lat = cx.crossovers(1387, 91, 92.0)[0]
+    assert int(np.sum((lat > -70) & (lat < 75))) == 239951
+
+
+@pytest.mark.parametrize('k, m', [(6, 4), (0, 1), (-7, 3), (7.0, 3), (3, 3)])
+def test_invalid_pairs_are_rejected(k, m):
+    for f in (lambda: cx.L_theory(k, m, 0.3), lambda: cx.roots(k, m, 0.3), lambda: cx.roots_eig(k, m, 0.3),
+              lambda: cx.critical_values(k, m), lambda: cx.crossovers(k, m, 70.0), lambda: cx.track(k, m, 70.0)):
+        with pytest.raises(ValueError):
+            f()
+
+
+def test_invalid_inclinations_are_rejected():
+    for inc in (0, 180, -5, 200, float('nan')):
+        with pytest.raises(ValueError):
+            cx.crossovers(7, 3, inc)
+    for c in (1, -1, 70, float('nan')):          # degrees passed where a cosine is expected
+        for f in (cx.L_theory, cx.L_explicit, cx.roots, cx.roots_eig):
+            with pytest.raises(ValueError):
+                f(7, 3, c)
+
+
+def test_eigenvalue_method_next_to_a_fold():
+    # nearly double complex eigenvalues used to be accepted as real roots
+    for k, m, c in [(314, 163, cos(radians(89.9))), (239, 322, cos(radians(87.4756))), (7, 1, 1 / 7), (5, 3, 3 / 5)]:
+        assert len(cx.roots_eig(k, m, c)) == cx.L_theory(k, m, c) == len(cx.roots(k, m, c)), (k, m, c)
+
+
+def test_reference_node_longitude_is_in_degrees():
+    a, b = cx.crossovers(7, 3, 70.0)[1], cx.crossovers(7, 3, 70.0, lam0_deg=10.0)[1]
+    assert np.allclose((b - a + 180) % 360 - 180, 10.0)
+
+
+def test_sso_catalogue():
+    import sso
+    a, inc = sso.solve(143, 10)
+    assert abs(a - sso.RE - 786.12) < 0.01 and abs(inc - 98.5446) < 1e-4
+    alt, day = sso.repeat_orbit(143, 10, inc)
+    assert abs(alt - (a - sso.RE)) < 1e-6 and abs(day - 24) < 1e-6      # sun-synchronous: a nodal day is a solar day
+    assert len(sso.catalogue()[0]) == 329

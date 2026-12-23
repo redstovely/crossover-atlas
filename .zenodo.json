@@ -1,0 +1,26 @@
+{
+  "title": "Crossover Atlas: exact crossover counts of repeat ground tracks",
+  "upload_type": "software",
+  "license": "mit",
+  "version": "2.0.0",
+  "creators": [
+    {
+      "name": "Vázquez, Rafael",
+      "affiliation": "Universidad de Sevilla"
+    },
+    {
+      "name": "Tesón, Eva"
+    },
+    {
+      "name": "Montero Miñán, Alejandro"
+    }
+  ],
+  "description": "Exact number and location of the crossovers (self-intersections) of circular repeat ground tracks: Python library, verification suite, scripts for the figures of the accompanying paper, catalogue of 329 repeat sun-synchronous orbits, and an interactive browser tool.",
+  "keywords": [
+    "repeat ground track",
+    "crossover",
+    "astrodynamics",
+    "satellite altimetry",
+    "sun-synchronous orbit"
+  ]
+}

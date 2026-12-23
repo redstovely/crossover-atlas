@@ -13,25 +13,52 @@ modulo (s,w) ~ (s+k, pi-w), where
 
 L(i) = number of zeros of E(.,c) in (0,pi);  N_tot = k L.
 
-Everything here uses only closed-form breakpoints and bracketed scalar
-root-finding on intervals where the function is strictly monotone.
+roots() uses closed-form breakpoints and bracketed scalar root finding on
+intervals where the function is strictly monotone; roots_eig() obtains the same
+roots from one eigenvalue problem.  Functions that take an inclination want it in
+degrees; c is always cos(i).  All arguments are scalars.
 """
-from math import gcd, pi, cos, sin, acos, floor
+from math import gcd, pi, cos, sin, tan, acos, asin, floor, sqrt
+from numbers import Integral
+
 import numpy as np
 from scipy.optimize import brentq
 
 TOL_C = 1e-12  # |c - c*| below this is treated as "exactly critical"
 
 
+def _check_pair(k, m):
+    """k and m must be coprime positive integers."""
+    if not (isinstance(k, Integral) and isinstance(m, Integral) and k >= 1 and m >= 1):
+        raise ValueError(f'k and m must be positive integers, got {k!r}, {m!r}')
+    if gcd(int(k), int(m)) != 1:
+        g = gcd(int(k), int(m))
+        raise ValueError(f'k and m must be coprime; the {k}:{m} track is the {k // g}:{m // g} track')
+
+
+def _check_cos(c):
+    """The second argument of the low-level functions is cos(i), not i."""
+    if not -1 < c < 1:                      # also rejects NaN
+        raise ValueError(f'cos(i) must lie strictly between -1 and 1, got {c!r}')
+
+
+def _check_inclination(inc_deg):
+    if not 0 < inc_deg < 180:               # also rejects NaN
+        raise ValueError(f'the inclination must lie strictly between 0 and 180 deg, got {inc_deg!r}')
+
+
 def E(w, k, m, c):
+    """Crossover function; its zeros in (0, pi) are the crossovers."""
     return np.sin(k * w) * np.cos(m * w) - c * np.cos(k * w) * np.sin(m * w)
 
 
 def gamma(w, k, m):
+    """Crossover locus: the value of cos i at which w is a zero of E."""
     return np.tan(k * w) / np.tan(m * w)
 
 
 def G(w, k, m):
+    """Tangency function; gamma' = G/(2 B^2)."""
     return k * np.sin(2 * m * w) - m * np.sin(2 * k * w)
 
 
@@ -78,6 +105,7 @@ def critical_values(k, m):
       'cusp'      pitchfork at w=0 (k<m), c = k/m
       'polar'     k even: local maximum of gamma at w=pi/2 with value 0
     """
+    _check_pair(k, m)
     out = []
     for w in G_zeros(k, m):
         g = float(gamma(w, k, m))
@@ -99,7 +127,9 @@ def predicted_fold_count(k, m):
 
 
 def L_theory(k, m, c, crit=None):
-    """Number of zeros of E(.,c) in (0,pi), from the counting theorem."""
+    """Number of zeros of E(.,c) in (0,pi), from the counting theorem (c = cos i)."""
+    _check_pair(k, m)
+    _check_cos(c)
     if k == m:                      # 1:1, the only coprime pair with k = m
         return 1
     if crit is None:
@@ -124,6 +154,75 @@ def L_theory(k, m, c, crit=None):
 
 
 # --------------------------------------------------------------------------
+# explicit form of the counting law (function f of de Dilectis and Mortari)
+# --------------------------------------------------------------------------
+def offset(u, k, m, c):
+    """f(u) = (k-m)/2 + [m u - k arctan(c tan u)]/pi, 0 <= u <= pi/2: offset between
+    the northbound and the southbound passes over a parallel, in units of the
+    spacing 2 pi/k.  The crossovers are its integer values."""
+    return (k - m) / 2 + (m * u - k * np.arctan2(c * np.sin(u), np.cos(u))) / pi
+
+
+def f_max(k, m, c):
+    """Maximum of the offset function for 0 < c < min(m/k, k/m)."""
+    q = m / k
+    if not 0 < c < min(q, 1 / q):
+        raise ValueError('f has an interior maximum only for 0 < cos i < min(m/k, k/m)')
+    u = asin(sqrt((1 - c / q) / (1 - c * c)))
+    return float(offset(u, k, m, c))
+
+
+def L_explicit(k, m, c):
+    """The counting law without fold inclinations (Proposition 2; c = cos i)."""
+    _check_pair(k, m)
+    _check_cos(c)
+    if k == m:
+        return 1
+    if c < 0:
+        return k + m - 1
+    if c == 0:
+        return k + m - 1 - (k % 2 == 0)
+    if c >= min(m / k, k / m):
+        return abs(k - m) - 1
+    b2 = max(k - m, 0)                      # 2 b
+    M = f_max(k, m, c)
+    L = abs(k - m) - 1 + (2 if b2 % 2 == 0 else 0) + 4 * (floor(M) - b2 // 2)
+    return L - 2 if M == floor(M) else L
+
+
+def site_inclinations(k, m, lat_deg):
+    """Every inclination (k-1 of them, for k > m) at which the k:m track has
+    crossovers at the given latitude.
+
+    Returns a list of (inclination in deg, w): the two passes over the site are
+    w/pi of the repeat cycle apart (and 1 - w/pi, for the next interval)."""
+    _check_pair(k, m)
+    if k <= m:
+        raise ValueError('the result holds for k > m')
+    if not 0 < abs(lat_deg) < 90:
+        raise ValueError('the latitude must be neither zero nor +-90 deg')
+    p = abs(lat_deg) * pi / 180
+
+    def level(i):
+        u = asin(min(1.0, sin(p) / sin(i)))
+        return (k - m) / 2 + (m * u - k * asin(max(-1.0, min(1.0, tan(p) / tan(i))))) / pi
+
+    out = []
+    for n in range(1, k):
+        i = brentq(lambda x: level(x) - n, p, pi - p, xtol=1e-15, rtol=1e-15)
+        u = asin(min(1.0, sin(p) / sin(i)))
+        r = n * pow(m, -1, k) % k                     # whole revolutions between the passes
+        out.append((i * 180 / pi, (pi / 2 - u + pi * r) / k))
+    return out
+
+
+def crossing_angle_deg(k, m, inc_deg, lat_deg):
+    """Angle between the two passes of a crossover, measured across the meridian."""
+    c, C2 = cos(inc_deg * pi / 180), cos(lat_deg * pi / 180)**2
+    return 2 * np.degrees(np.arctan2(abs(c - m / k * C2), sqrt(max(C2 - c * c, 0.0))))
+
+
+# --------------------------------------------------------------------------
 # all zeros of E(.,c) in (0, pi), certified by monotone bracketing
 # --------------------------------------------------------------------------
 def roots(k, m, c, crit=None):
@@ -144,6 +243,8 @@ def roots(k, m, c, crit=None):
     limit is an interior stationary value the stationary point itself is
     returned once, as a double zero.
     """
+    _check_pair(k, m)
+    _check_cos(c)
     if k == m:                      # only 1:1 is coprime: E = (1-c) sin w cos w
         return [pi / 2]
     both_odd = (k % 2 == 1 and m % 2 == 1)
@@ -209,13 +310,17 @@ def roots(k, m, c, crit=None):
     return half + mid + [pi - w for w in reversed(half)]
 
 
-def crossovers(k, m, inc_deg, lam0=0.0):
-    """All crossovers: arrays (lat, lon, w, s) in degrees; one row per event.
+def crossovers(k, m, inc_deg, lam0_deg=0.0):
+    """All crossovers: arrays (lat, lon, w, s); lat and lon in degrees, w in rad.
 
     Events are (s, w), s in Z_{2k}, w a zero of E in (0,pi), modulo
     (s,w) ~ (s+k, pi-w); representatives: w in (0,pi/2) with all s, and
-    w = pi/2 with s in 0..k-1.
+    w = pi/2 with s in 0..k-1.  lam0_deg is the longitude of the reference
+    ascending node.  The two passes are the fractions w/pi and
+    1 - w/pi of the repeat cycle apart.
     """
+    _check_pair(k, m)
+    _check_inclination(inc_deg)
     inc = np.radians(inc_deg)
     c, si = cos(inc), sin(inc)
     ws = np.array(roots(k, m, c))
@@ -226,21 +331,32 @@ def crossovers(k, m, inc_deg, lam0=0.0):
                         np.tile(np.arange(k), len(wm))])
     th1 = pi / 2 + pi * S - k * W
     lat = np.degrees(np.arcsin(np.clip(si * np.sin(th1), -1, 1)))
-    lon = lam0 + np.arctan2(c * np.sin(th1), np.cos(th1)) - (m / k) * th1
+    lon = np.radians(lam0_deg) + np.arctan2(c * np.sin(th1), np.cos(th1)) - (m / k) * th1
     lon = np.degrees((lon + pi) % (2 * pi) - pi)
     return lat, lon, W, S
 
 
-def track(k, m, inc_deg, n_per_rev=720, lam0=0.0):
+def track(k, m, inc_deg, n_per_rev=720, lam0_deg=0.0):
+    """Ground track over one repeat cycle: argument of latitude (rad), latitude
+    and longitude (deg)."""
+    _check_pair(k, m)
+    _check_inclination(inc_deg)
     inc = np.radians(inc_deg)
     th = np.linspace(0, 2 * pi * k, n_per_rev * k + 1)
     lat = np.degrees(np.arcsin(sin(inc) * np.sin(th)))
-    lon = lam0 + np.arctan2(cos(inc) * np.sin(th), np.cos(th)) - (m / k) * th
+    lon = np.radians(lam0_deg) + np.arctan2(cos(inc) * np.sin(th), np.cos(th)) - (m / k) * th
     lon = np.degrees((lon + pi) % (2 * pi) - pi)
     return th, lat, lon
 
 
+def crossover_count(k, m, inc_deg):
+    """Number of crossovers per repeat cycle at an inclination in degrees."""
+    _check_inclination(inc_deg)
+    return k * L_theory(k, m, cos(inc_deg * pi / 180))
+
+
 def critical_inclinations_deg(k, m):
+    """Critical inclinations (deg) and their type, in increasing order."""
     return [(np.degrees(acos(cs)), kind) for cs, w, kind in critical_values(k, m)]
 
 
@@ -248,7 +364,7 @@ def critical_inclinations_deg(k, m):
 # eigenvalue (colleague-matrix) method: all roots in one call
 # --------------------------------------------------------------------------
 def _colleague_roots(a):
-    """Real roots in (-1,1) of sum_j a[j] U_j(x), U_j Chebyshev polynomials of
+    """All (complex) roots of sum_j a[j] U_j(x), U_j Chebyshev polynomials of
     the second kind, as eigenvalues of the colleague matrix."""
     n = len(a) - 1
     A = np.zeros((n, n))
@@ -260,7 +376,7 @@ def _colleague_roots(a):
     return ev
 
 
-def roots_eig(k, m, c, merge_tol=1e-6):
+def roots_eig(k, m, c, merge_tol=1e-6, check=True):
     """Zeros of E(.,c) in (0,pi) from one eigenvalue problem of size k+m-1.
 
     E(w,c)/sin w = (1-c)/2 U_{k+m-1}(x) + sgn(k-m)(1+c)/2 U_{|k-m|-1}(x),
@@ -269,7 +385,13 @@ def roots_eig(k, m, c, merge_tol=1e-6):
     (double root, fold) or ~eps**(1/3) (triple root at x = 0, equatorial
     pitchfork); roots closer than merge_tol are merged.  Very near a critical
     inclination use roots(), whose count is certified.
+
+    With check=True the number of roots is compared with the counting law, and
+    if they differ (c at or next to a critical value) the result of roots() is
+    returned instead.  check=False gives the bare eigenvalue method.
     """
+    _check_pair(k, m)
+    _check_cos(c)
     if k == m:
         return np.array([pi / 2])
     n = k + m - 1
@@ -283,12 +405,12 @@ def roots_eig(k, m, c, merge_tol=1e-6):
     # at a cusp pitchfork (cos i = k/m) the polynomial has roots at x = +-1,
     # i.e. w = 0 and pi, which are not crossovers
     w = w[(w > merge_tol) & (w < pi - merge_tol)]
-    if len(w) == 0:
-        return w
-    keep = [w[0]]
+    keep = list(w[:1])
     for v in w[1:]:
         if v - keep[-1] > merge_tol:
             keep.append(v)
+    if check and len(keep) != L_theory(k, m, c):
+        return np.array(roots(k, m, c))
     return np.array(keep)
 
 

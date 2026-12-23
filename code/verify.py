@@ -1,16 +1,25 @@
 """Independent verification of every statement and number used in the paper.
 
-Run:  python verify.py            (full, a few minutes)
+Run:  python verify.py            (full, half a minute)
       python verify.py quick      (reduced grids)
-Writes results to ../data/verification_log.txt
+      python verify.py --record   (also replaces the results quoted in the paper)
+
+Writes the log, the timings and the numbers of cases to ../out, or to ../data
+with --record.  The tables of the paper are built from ../data.  The exit code is
+not zero if any check fails.
 """
 import sys, time, json
 from math import gcd, pi, cos, sin, tan, acos, asin, atan, sqrt, floor, radians, degrees
 import numpy as np
 from scipy.spatial import cKDTree
+from pathlib import Path
 import crossovers as cx
 
-QUICK = len(sys.argv) > 1 and sys.argv[1] == 'quick'
+ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / ('data' if '--record' in sys.argv[1:] else 'out')
+DATA.mkdir(exist_ok=True)
+
+QUICK = 'quick' in sys.argv[1:]
 LOG = []
 FAIL = 0
 
@@ -48,7 +57,12 @@ def brute_force_3d(k, m, inc_deg, n_per_rev=2000):
     th = (np.arange(n) + 0.3183098861) * 2 * pi * k / n
     x, y, z = np.cos(th), c * np.sin(th), s * np.sin(th)
     a = -(m / k) * th
-    P = np.stack([x * np.cos(a) - y * np.sin(a), x * np.sin(a) + y * np.cos(a), z], axis=1)
+    return _count_polyline(np.stack([x * np.cos(a) - y * np.sin(a), x * np.sin(a) + y * np.cos(a), z], axis=1))
+
+
+def _count_polyline(P):
+    """Self-intersections of a closed polyline of great-circle arcs."""
+    n = len(P)
     Q = np.roll(P, -1, axis=0)
     mid = (P + Q) / 2
     seg = np.linalg.norm(Q - P, axis=1).max()
@@ -128,9 +142,10 @@ for (k, m) in coprime_pairs(KM2):
     for w, x in zip(z, g):
         if not (0 < x < q or x > 1 / q):
             kim_range = False
-        # type: second derivative sign of gamma = sign(S1*S2)
-        s12 = sin((k + m) * w) * sin((k - m) * w)
-        if (x < 1 and not s12 < 0) or (x > 1 and not s12 > 0):
+        # gamma'' = 2 k m (gamma^2 - 1), by finite differences
+        h = 1e-3 / (k + m)
+        g2 = (float(cx.gamma(w + h, k, m)) - 2 * x + float(cx.gamma(w - h, k, m))) / h**2
+        if abs(g2 - 2 * k * m * (x * x - 1)) > 1e-2 * 2 * k * m * max(1.0, x * x):
             type_ok = False
     cv = sorted([cs for cs, _, kind in cx.critical_values(k, m) if kind != 'polar'])
     for a, b in zip(cv[:-1], cv[1:]):
@@ -143,7 +158,7 @@ for (k, m) in coprime_pairs(KM2):
             min_gap_polar = (gap, (k, m))
 check('T2a #zeros of G in (0,pi/2) = min(k,m)-1 and V as predicted', nb == 0, f'{npairs} pairs, k,m<={KM2}')
 check('T2b critical values in (0,min(q,1/q)) U (max(q,1/q),inf)', kim_range)
-check('T2c value<1 => local max, value>1 => local min', type_ok)
+check('T2c second derivative 2 k m (gamma^2 - 1) at every stationary point', type_ok)
 log('  minimum gap between fold/pitchfork inclinations of one pair [deg]:', min_gap)
 log('  minimum gap between the last fold and the polar transition (k even) [deg]:', min_gap_polar)
 
@@ -185,8 +200,8 @@ for (k, m, inc) in [(7, 3, 70), (8, 3, 95), (3, 7, 60), (24, 7, 55), (127, 10, 6
     nev += len(lat)
     # distinct events <-> distinct points (i != 90)
     pts = np.round(np.stack([lat, lon], 1), 6)
-    assert len(np.unique(pts, axis=0)) == len(lat), (k, m, inc)
-    assert len(lat) == k * cx.L_theory(k, m, cos(i_))
+    if len(np.unique(pts, axis=0)) != len(lat) or len(lat) != k * cx.L_theory(k, m, cos(i_)):
+        worst = float('inf')
 check('T4 coincidence of the two passes', worst < 1e-9, f'{nev} events, max |r1-r2| = {worst:.2e}')
 
 # ------------------------------------------------------------------ T5
@@ -265,7 +280,7 @@ for (k, m) in coprime_pairs(12 if QUICK else 20):
         if crit and min(abs(c - cs) for cs, _, _ in crit) < 2e-5:
             continue
         rb = np.array(cx.roots(k, m, c, crit))
-        re_ = cx.roots_eig(k, m, c)
+        re_ = cx.roots_eig(k, m, c, check=False)
         ncase += 1
         if len(rb) != len(re_):
             nb += 1
@@ -525,6 +540,100 @@ for (k, m) in coprime_pairs(12):
 check('T15d crossovers lie on 2k meridians pi/k apart; King (1975) Eq. (7) holds', emer < 1e-9 and eking < 1e-9 and badpar == 0,
       f'{nmer} crossovers, max error {max(emer, eking):.1e} (units of pi/2k)')
 
+# ------------------------------------------------------------------ T16
+log('\n== T16: explicit form of the law, distinct folds, universal limit')
+nbad = n16 = 0
+wlim = 0.0
+for (k, m) in coprime_pairs(12 if QUICK else 30):
+    crit = cx.critical_values(k, m)
+    cs_ = [cos(radians(x)) for x in np.arange(1.3, 179, 1.03)] + [g + d for g, _, _ in crit for d in (-1e-7, 1e-7)]
+    for c in cs_:
+        Lt = cx.L_theory(k, m, c, crit)
+        nbad += (cx.L_explicit(k, m, c) != Lt); n16 += 1
+        q = m / k
+        b = max((k - m) / 2, 0)
+        krho = k + m if c <= 0 else (abs(k - m) + (4 * (cx.f_max(k, m, c) - b) if c < min(q, 1 / q) else 0))
+        wlim = max(wlim, abs(Lt - krho))
+check('T16a explicit count == counting law', nbad == 0, f'{n16} cases, {nbad} mismatches')
+check('T16b |L - k rho(m/k, i)| <= 3', wlim <= 3 + 1e-9, f'max {wlim:.4f}')
+werr = 0.0; nf = 0
+for (k, m) in coprime_pairs(20 if QUICK else 60):
+    q = m / k
+    for cs, w, kd in cx.critical_values(k, m):
+        if kd == 'fold':
+            t2 = (1 - q * cs) / (cs * (q - cs))           # tan^2(m w_j) is a function of c_j alone
+            werr = max(werr, abs(atan(sqrt(t2)) - atan(abs(tan(m * w))))); nf += 1
+check('T16c tan^2(m w_j) = (1 - q c_j)/[c_j (q - c_j)] at every fold', werr < 1e-9, f'{nf} folds, max error {werr:.1e} rad')
+
+# ------------------------------------------------------------------ T17
+log('\n== T17: inclinations that place a crossover at a given latitude')
+nbad = n17 = 0
+worst = 0.0
+for k in range(2, 13 if QUICK else 21):
+    for m in range(1, k):
+        if gcd(k, m) != 1:
+            continue
+        for lat0 in (5.0, 20.0, 37.4, 52.0, 66.0, 80.0):
+            sol = cx.site_inclinations(k, m, lat0)
+            incs_ = [s[0] for s in sol]
+            nbad += (len(sol) != k - 1) or any(b_ <= a_ for a_, b_ in zip(incs_[:-1], incs_[1:]))
+            for inc, w in sol:            # independent solver at that inclination: lat0 is a crossover latitude
+                r = np.array(cx.roots(k, m, cos(radians(inc))))
+                la_ = np.degrees(np.arcsin(np.clip(sin(radians(inc)) * np.abs(np.cos(k * r)), 0, 1)))
+                j = int(np.argmin(np.abs(r - w)))
+                worst = max(worst, abs(la_[j] - lat0)); n17 += 1
+check('T17 k-1 inclinations, each verified with the independent solver', nbad == 0 and worst < 1e-6,
+      f'{n17} solutions, max latitude error {worst:.1e} deg')
+
+# ------------------------------------------------------------------ T18
+log('\n== T18: counts published by other authors')
+lat, lon, W, S = cx.crossovers(1387, 91, 92.0)
+n18 = int(np.sum((lat > -70) & (lat < 75)))
+check('T18a ICESat-2 crossovers between 70 S and 75 N, Neuenschwander et al. (2025): 239,951', n18 == 239951, str(n18))
+pub = [(18, 5, 65, 216), (13, 4, 83, 156), (21, 8, 80, 336), (14, 5, 110, 252)]
+check('T18b counts printed by de Dilectis and Mortari (2013)',
+      all(k * cx.L_theory(k, m, cos(radians(i))) == n for k, m, i, n in pub))
+
+# ------------------------------------------------------------------ T19
+log('\n== T19: small eccentricities, fixed perigee (brute force, exact Keplerian motion)')
+def _kepler_track(k, m, inc, e, om, n_per_rev):
+    n = n_per_rev * k
+    M = (np.arange(n) + 0.3183098861) * 2 * pi * k / n
+    Ec = M + e * np.sin(M)
+    for _ in range(50):
+        Ec = Ec - (Ec - e * np.sin(Ec) - M) / (1 - e * np.cos(Ec))
+    nu_ = Ec + 2 * np.arctan2(e * np.sin(Ec), 1 + sqrt(1 - e * e) - e * np.cos(Ec))
+    u_, i_ = nu_ + om, radians(inc)
+    x, y, z = np.cos(u_), cos(i_) * np.sin(u_), sin(i_) * np.sin(u_)
+    a = -(m / k) * M
+    return np.stack([x * np.cos(a) - y * np.sin(a), x * np.sin(a) + y * np.cos(a), z], axis=1)
+u19 = np.linspace(-pi / 2, pi / 2, 400001)[1:-1]
+def _count_offset(k, m, c, e, om):
+    """Integer values of f_e(u) = f(u) + (2 m e/pi) sin(om) cos(u) on (-pi/2, pi/2)."""
+    fe = cx.offset(u19, k, m, c) + 2 * m * e / pi * sin(om) * np.cos(u19)
+    return int(np.abs(np.diff(np.floor(fe))).sum())
+rng = np.random.default_rng(3)
+nbad = n19 = 0
+for (k, m) in [(7, 3), (8, 3), (13, 5), (17, 10), (19, 3), (3, 8), (9, 7), (24, 7), (43, 3)]:
+    first = degrees(acos(min(m / k, k / m)))
+    for _ in range(3 if QUICK else 8):
+        inc = float(rng.choice([rng.uniform(20, 89.5), rng.uniform(first, 89.8), rng.uniform(91, 150)]))
+        e, om = float(rng.choice([0.001, 0.003, 0.01, 0.03])), rng.uniform(0, 2 * pi)
+        nb_ = _count_polyline(_kepler_track(k, m, inc, e, om, 3000))
+        n19 += 1; nbad += nb_ != k * _count_offset(k, m, cos(radians(inc)), e, om)
+check('T19a brute force with exact Keplerian motion == integer values of f_e', nbad == 0, f'{n19} cases, e <= 0.03')
+fo = [x for x, kd in cx.critical_inclinations_deg(1387, 91) if kd == 'fold']
+log(f'  1387:91: {len(fo)} folds from {fo[0]:.2f} to {fo[-1]:.3f} deg, {(fo[-1] - fo[0]) / (len(fo) - 1):.3f} deg apart on average; '
+    f'2 m e/pi at e = 0.001: {2 * 91 * 0.001 / pi:.3f}')
+log(f'  19:3 at 81 deg: f_max - 8 = {cx.f_max(19, 3, cos(radians(81.0))) - 8:.1e}')
+near = sorted({_count_polyline(_kepler_track(19, 3, 81.0, 0.001, radians(om), 6000)) // 19 for om in (0.0, 40.0, 90.0)})
+check('T19b 19:3 at 81 deg, 0.085 deg past the pitchfork: e = 0.001 can remove two latitudes', near == [15, 17], str(near))
+P_ = _kepler_track(13, 5, 75.0, 0.05, 0.7, 1000)
+R_ = 2 * pi * 5 / 13
+rot = np.stack([P_[:, 0] * cos(R_) + P_[:, 1] * sin(R_), -P_[:, 0] * sin(R_) + P_[:, 1] * cos(R_), P_[:, 2]], 1)
+check('T19c with a fixed perigee the track keeps its k-fold rotational symmetry', np.abs(np.roll(P_, -1000, 0) - rot).max() < 1e-9)
+json.dump(dict(NExplicit=n16, NSite=n17, NEcc=n19), open(DATA / 'checks.json', 'w'), indent=1)
+
 # ------------------------------------------------------------------ T8
 log('\n== T8: missions and timings')
 def _t(f):
@@ -543,7 +652,8 @@ for name, k, m, inc in [('TOPEX/Jason', 127, 10, 66.0), ('Sentinel-3', 385, 27, 
     ta = min(_t(lambda: cx.crossovers(k, m, inc)) for _ in range(NREP))
     te = min(_t(lambda: cx.roots_eig(k, m, cos(radians(inc)))) for _ in range(NREP))
     Lt = cx.L_theory(k, m, cos(radians(inc)), crit)
-    assert len(r) == Lt and len(lat) == k * Lt
+    dw = float(np.abs(np.array(r) - cx.roots_eig(k, m, cos(radians(inc)), check=False)).max())
+    check(f'T8 {name}: count, and both root finders agree to 1e-11 rad', len(r) == Lt and len(lat) == k * Lt and dw < 1e-11, f'max |dw| = {dw:.1e}')
     nfold = sum(1 for cs, _, kd in crit if kd == 'fold')
     first = max((cs for cs, _, kd in crit if kd != 'polar'), default=None)
     rows.append(dict(name=name, k=k, m=m, inc=inc, L=Lt, N=k * Lt, nfold=nfold,
@@ -551,8 +661,8 @@ for name, k, m, inc in [('TOPEX/Jason', 127, 10, 66.0), ('Sentinel-3', 385, 27, 
                      t_crit=tc, t_roots=tr, t_interval=tc + tr, t_all=ta, t_eig=te,
                      latmin=float(np.abs(lat).min()), latmax=float(np.abs(lat).max())))
     log('  ', rows[-1])
-json.dump(rows, open('../data/missions.json', 'w'), indent=1)
+json.dump(rows, open(DATA / 'missions.json', 'w'), indent=1)
 
 log(f'\nTOTAL: {FAIL} failed checks; elapsed {time.time()-t00:.0f} s')
-open('../data/verification_log.txt', 'w').write('\n'.join(LOG) + '\n')
+open(DATA / 'verification_log.txt', 'w').write('\n'.join(LOG) + '\n')
 sys.exit(1 if FAIL else 0)
